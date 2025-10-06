@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Scrollendes Jump-Spiel mit Reset</title>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #87CEEB;
+  }
+  canvas {
+    display: block;
+    background: #87CEEB;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// Spieler
+const startX = 100;
+const startY = canvas.height - 100;
+const player = {
+  x: startX,
+  y: startY,
+  width: 50,
+  height: 50,
+  color: '#ff0000',
+  velocityY: 0,
+  speed: 5,
+  jumping: false
+};
+
+// Boden
+const ground = canvas.height - 50;
+
+// Level
+const levelWidth = 3000; // längeres Level
+let cameraX = 0;
+
+// Plattformen
+const platforms = [
+  {x: 200, y: ground - 100, width: 150, height: 20},
+  {x: 500, y: ground - 200, width: 150, height: 20},
+  {x: 900, y: ground - 150, width: 150, height: 20},
+  {x: 1300, y: ground - 250, width: 150, height: 20},
+  {x: 1700, y: ground - 200, width: 200, height: 20},
+  {x: 2200, y: ground - 150, width: 200, height: 20}
+];
+
+// Ziellinie
+const finishLine = levelWidth - 100;
+const lineHeight = 150;
+
+// Steuerung
+const keys = {left:false, right:false, up:false};
+window.addEventListener('keydown',(e)=>{
+  if(e.key==='ArrowLeft') keys.left=true;
+  if(e.key==='ArrowRight') keys.right=true;
+  if(e.key==='ArrowUp') keys.up=true;
+});
+window.addEventListener('keyup',(e)=>{
+  if(e.key==='ArrowLeft') keys.left=false;
+  if(e.key==='ArrowRight') keys.right=false;
+  if(e.key==='ArrowUp') keys.up=false;
+});
+
+// Physik
+const gravity = 0.5;
+const jumpPower = 12;
+
+// Kollision mit Plattformen
+function checkPlatforms(){
+  player.jumping = true;
+  for(let plat of platforms){
+    if(
+      player.x + player.width > plat.x &&
+      player.x < plat.x + plat.width &&
+      player.y + player.height > plat.y &&
+      player.y + player.height < plat.y + plat.height + player.velocityY
+    ){
+      player.y = plat.y - player.height;
+      player.velocityY = 0;
+      player.jumping = false;
+    }
+  }
+  if(player.y + player.height > ground){
+    player.y = ground - player.height;
+    player.velocityY = 0;
+    player.jumping = false;
+  }
+}
+
+// Spieler zurücksetzen, wenn heruntergefallen
+function checkFall(){
+  if(player.y > canvas.height){
+    player.x = startX;
+    player.y = startY;
+    player.velocityY = 0;
+  }
+}
+
+// Spiel-Loop
+function update(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // Bewegung
+  if(keys.left) player.x -= player.speed;
+  if(keys.right) player.x += player.speed;
+
+  // Springen
+  if(keys.up && !player.jumping){
+    player.velocityY = -jumpPower;
+    player.jumping = true;
+  }
+
+  // Gravitation
+  player.velocityY += gravity;
+  player.y += player.velocityY;
+
+  // Kollisionen & Sturzcheck
+  checkPlatforms();
+  checkFall();
+
+  // Kamera (scrollen)
+  cameraX = player.x - canvas.width/2;
+  if(cameraX < 0) cameraX = 0;
+  if(cameraX > levelWidth - canvas.width) cameraX = levelWidth - canvas.width;
+
+  ctx.save();
+  ctx.translate(-cameraX,0);
+
+  // Boden
+  ctx.fillStyle = '#228B22';
+  ctx.fillRect(0, ground, levelWidth, canvas.height-ground);
+
+  // Plattformen
+  ctx.fillStyle = '#654321';
+  for(let plat of platforms){
+    ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+  }
+
+  // Spieler
+  ctx.fillStyle = player.color;
+  ctx.fillRect(player.x, player.y, player.width, player.height);
+
+  // Ziellinie
+  ctx.fillStyle = '#00ff00';
+  ctx.fillRect(finishLine, ground - lineHeight, 10, lineHeight);
+
+  ctx.restore();
+
+  // Gewinn prüfen
+  if(player.x + player.width >= finishLine){
+    ctx.fillStyle = '#000000';
+    ctx.font = '50px Arial';
+    ctx.fillText('Gewonnen!', canvas.width/2 - 100, canvas.height/2);
+    return;
+  }
+
+  requestAnimationFrame(update);
+}
+update();
+
+// Fenstergröße
+window.addEventListener('resize',()=>{
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+});
+
+</script>
+</body>
+</html>
